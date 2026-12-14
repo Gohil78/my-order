@@ -29,7 +29,7 @@ typedef QDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
 final db = FirebaseFirestore.instance;
 
 /// GitHub repository (update shodhva mate). Repo Public hovi joie.
-const kRepo = 'gohilyashm2007-glitch/my-order';
+const kRepo = 'Gogil78/my-order';
 
 const kInk = Color(0xFF111827);
 const kMute = Color(0xFF6B7280);
