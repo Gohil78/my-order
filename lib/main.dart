@@ -8,7 +8,7 @@ import 'package:audioplayers/audioplayers.dart' show AudioPlayer, AudioContext, 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +29,7 @@ typedef QDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
 final db = FirebaseFirestore.instance;
 
 /// GitHub repository (update shodhva mate). Repo Public hovi joie.
-const kRepo = 'Gogil78/my-order';
+const kRepo = 'gohilyashm2007-glitch/my-order';
 
 const kInk = Color(0xFF111827);
 const kMute = Color(0xFF6B7280);
@@ -1098,7 +1098,10 @@ class MyOrderApp extends StatelessWidget {
               color: kBg,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: child ?? const SizedBox()),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(children: [const WebInstallBanner(), Expanded(child: child ?? const SizedBox())]),
+                ),
               ),
             )
           : (child ?? const SizedBox()),
@@ -3483,6 +3486,100 @@ class _ReportPageState extends State<ReportPage> {
   }
 }
 
+// ---------------- WEB: "Get app" BANNER ----------------
+String apkUrl() => 'https://github.com/$kRepo/releases/latest/download/app-release.apk';
+
+/// Web ma phone na browser ma upar "Get app": Android ma APK download, iPhone ma "Add to Home Screen" ni suchna.
+class WebInstallBanner extends StatefulWidget {
+  const WebInstallBanner({super.key});
+  @override
+  State<WebInstallBanner> createState() => _WebInstallBannerState();
+}
+
+class _WebInstallBannerState extends State<WebInstallBanner> {
+  bool hidden = true; // prefs vanchya pachi j batave
+  bool started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final until = p.getInt('apk_banner_until') ?? 0;
+      if (mounted) setState(() => hidden = DateTime.now().millisecondsSinceEpoch < until);
+    } catch (_) {
+      if (mounted) setState(() => hidden = false);
+    }
+  }
+
+  Future<void> hide() async {
+    setState(() => hidden = true);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt('apk_banner_until', DateTime.now().add(const Duration(days: 7)).millisecondsSinceEpoch);
+    } catch (_) {}
+  }
+
+  Future<void> download() async {
+    setState(() => started = true);
+    try {
+      await launchUrl(Uri.parse(apkUrl()), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    if (hidden || (!android && !ios)) return const SizedBox.shrink();
+    return Material(
+      color: Colors.white,
+      elevation: 2,
+      shadowColor: const Color(0x33000000),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFF7A45), kBrand], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.restaurant, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('My Order app', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Text(
+                  android
+                      ? (started
+                          ? 'Download shuru thayu. Pura thay pachi file kholi ne Install karo.'
+                          : 'App download karo, vadhare jhadap ane avaj sathe chale chhe.')
+                      : 'iPhone ma: niche Share button, pachi "Add to Home Screen" thi app jevu vapro.',
+                  style: const TextStyle(color: kMute, fontSize: 12.5, height: 1.3)),
+            ]),
+          ),
+          if (android)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16)),
+                onPressed: download,
+                child: Text(started ? 'Fari' : 'Get app'),
+              ),
+            ),
+          IconButton(onPressed: hide, icon: const Icon(Icons.close, size: 20, color: kMute)),
+        ]),
+      ),
+    );
+  }
+}
+
 // ---------------- APP VERSION / UPDATE ----------------
 class VersionCard extends StatefulWidget {
   const VersionCard({super.key});
@@ -3504,6 +3601,14 @@ class _VersionCardState extends State<VersionCard> {
     }
   }
 
+  bool get webAndroid => kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> openApk() async {
+    try {
+      await launchUrl(Uri.parse(apkUrl()), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
   Future<void> check() async {
     setState(() => busy = true);
     final u = await checkAppUpdate();
@@ -3520,7 +3625,7 @@ class _VersionCardState extends State<VersionCard> {
 
   @override
   Widget build(BuildContext context) => Surface(
-        onTap: kIsWeb || busy ? null : check,
+        onTap: busy ? null : (webAndroid ? openApk : (kIsWeb ? null : check)),
         child: Row(children: [
           const Icon(Icons.system_update_outlined, color: kBrand),
           const SizedBox(width: 12),
@@ -3530,6 +3635,7 @@ class _VersionCardState extends State<VersionCard> {
               Text(kIsWeb ? 'Web version' : (ver.isEmpty ? '...' : ver), style: const TextStyle(color: kMute, fontSize: 13)),
             ]),
           ),
+          if (webAndroid) pill('App download'),
           if (!kIsWeb)
             busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: kBrand))
